@@ -11,7 +11,9 @@ const UI = {
   killFlash() { this.killF = .25; },
   shake() { const e = this.els.typed; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); },
   onDeath(k) {
-    const e = this.els.deadMsg; e.innerHTML = `你被 <span style="color:#ffd36b">${k.name}</span> 淘汰了<small>他讀到了你額頭上的 ${G.player.number}</small>`; e.classList.remove('hidden'); this.els.deadv.style.opacity = 1;
+    const e = this.els.deadMsg; e.innerHTML = (!k || k === G.player)
+      ? `你<span style="color:#ffd36b">自我淘汰</span>了<small>${G.elimSelf || '輸入判定失敗'}</small>`
+      : `你被 <span style="color:#ffd36b">${k.name}</span> 淘汰了<small>他讀到了你額頭上的 ${G.player.number}</small>`; e.classList.remove('hidden'); this.els.deadv.style.opacity = 1;
   },
   onRespawn() { this.els.deadMsg.classList.add('hidden'); this.els.deadv.style.opacity = 0; this.dirty = true; },
   hideEnd() { this.els.end.classList.add('hidden', 'flipin'); const f = $('fin'); if (f) f.classList.add('hidden'); this.endTok = (this.endTok || 0) + 1; },
@@ -211,7 +213,7 @@ const UI = {
     // 訊息
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) e.msg.className = ''; }
     // 擊殺列
-    const fk = G.feedVer || 0; if (fk !== this.lastFeed) { this.lastFeed = fk; e.killfeed.innerHTML = G.feed.map(f => `<div class="${f.me ? 'me' : ''}">${esc(f.k)} ➜ <span class="vic">${esc(f.v)}</span>${f.st ? '<b class="stk">（' + STREAK_TXT[f.st - 1] + '）</b>' : ''}</div>`).join(''); }
+    const fk = G.feedVer || 0; if (fk !== this.lastFeed) { this.lastFeed = fk; e.killfeed.innerHTML = G.feed.map(f => f.self ? `<div class="${f.me ? 'me' : ''}">💥 <span class="vic">${esc(f.v)}</span> 自我淘汰</div>` : `<div class="${f.me ? 'me' : ''}">${esc(f.k)} ➜ <span class="vic">${esc(f.v)}</span>${f.st ? '<b class="stk">（' + STREAK_TXT[f.st - 1] + '）</b>' : ''}</div>`).join(''); }
     // 威脅
     const th = G.threat;
     if (th && p.alive) {
@@ -278,7 +280,7 @@ const UI = {
     else { e.scR.textContent = G.scores[0]; e.scB.textContent = G.scores[1]; e.scR.className = 'sc red'; e.scB.className = 'sc blue'; }
     const ts = Math.max(0, Math.ceil(G.tleft)), tstr = Math.floor(ts / 60) + ':' + String(ts % 60).padStart(2, '0'); if (tstr !== this.lastTimer) { e.timer.textContent = tstr; this.lastTimer = tstr; }
     if (G.mode === 'ctf') { const f0 = G.flags[0], f1 = G.flags[1]; e.flagR.textContent = f0 && f0.state !== 'home' ? '🚩' : ''; e.flagB.textContent = f1 && f1.state !== 'home' ? '🏴' : ''; } else { e.flagR.textContent = ''; e.flagB.textContent = ''; }
-    const fk = G.feedVer || 0; if (fk !== this.lastFeed) { this.lastFeed = fk; e.killfeed.innerHTML = G.feed.map(f => `<div>${esc(f.k)} ➜ <span class="vic">${esc(f.v)}</span>${f.st ? '<b class="stk">（' + STREAK_TXT[f.st - 1] + '）</b>' : ''}</div>`).join(''); }
+    const fk = G.feedVer || 0; if (fk !== this.lastFeed) { this.lastFeed = fk; e.killfeed.innerHTML = G.feed.map(f => f.self ? `<div>💥 <span class="vic">${esc(f.v)}</span> 自我淘汰</div>` : `<div>${esc(f.k)} ➜ <span class="vic">${esc(f.v)}</span>${f.st ? '<b class="stk">（' + STREAK_TXT[f.st - 1] + '）</b>' : ''}</div>`).join(''); }
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) e.msg.className = ''; }
     e.flash.style.opacity = (v && v.blind > 0 ? clamp(v.blind / 2, 0, .9) : 0).toFixed(2); e.bino.style.display = 'none';
     Perf.hud(dt);

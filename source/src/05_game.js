@@ -133,7 +133,7 @@ function ericHit(p, code) { // 戲法 Trick 的偽裝號碼被輸入：立即冷
   const e = G.actors.find(o => o.alive && o !== p && o.fake === code && o.fakeOf); if (!e) return false;
   uncloak(e, true); { const kd = kenKind(p); if (kd === 'asc' || kd === 'desc') { notify(p, '偽裝陷阱 · 免疫', p.number === code ? e.name + ' 偽裝成了你頭上的號碼，你輸入的正是它。因【序列奇蹟】的規則，你不會因此陣亡，對方的偽裝也被識破了。' : '你輸入的是 ' + e.name + ' 偽裝後的號碼，並非真正號碼。因【序列奇蹟】的規則，這次輸入不會受到任何懲罰。', 0); return true; } }
   if (p.number !== code || p.protect > 0 || immune(p)) return false;
-  p.streak = 0; const m = p.name + ' 中了戲法Trick 的陷阱，輸入了自己的號碼！'; UI.msg(m, p.isPlayer ? 'bad' : 'item'); netMsg(m, 'item'); eliminate(p, p); return true;
+  p.streak = 0; const m = p.name + ' 中了戲法Trick 的陷阱，輸入了自己的號碼！'; UI.msg(m, p.isPlayer ? 'bad' : 'item'); netMsg(m, 'item'); G.elimSelf = '你輸入的正是自己頭上的號碼（戲法Trick 的陷阱）'; eliminate(p, p); return true;
 }
 function skMsg(a, t) { const m = a.name + ' ' + t; UI.msg(m, 'item'); netMsg(m, 'item'); }
 function puffFx(a) { for (let i = 0; i < 6; i++) G.fx.push({ k: 'puff', x: a.x + rand(-.4, .4), y: a.y + rand(.6, 1.5), z: a.z + rand(-.4, .4), t: 0, d: .3 + rand(0, .5) }); }
@@ -229,7 +229,7 @@ function notify(a, title, text, stun) { // 對指定玩家跳出提示框（本�
 }
 function kenDie(a, why) {
   const m = a.name + ' 擊殺失敗而陣亡（' + why + '）'; netMsg(m, 'item'); if (!a.isPlayer) UI.msg(m, 'item');
-  notify(a, '擊殺失敗 · 直接陣亡', why, 0); a.protect = 0; eliminate(a, a);
+  notify(a, '擊殺失敗 · 直接陣亡', why, 0); a.protect = 0; G.elimSelf = '輸入的號碼沒有命中任何人'; eliminate(a, a);
 }
 function kenBonus(att, code) {
   if (!att || !att.alive) return;
@@ -250,7 +250,7 @@ function pokerTrap(a, code) { // 輸入了「賭一把撲克」的假號碼：�
   const f = a.pkFake; if (!f || f.num !== code || G.time > f.t) return false; a.pkFake = null;
   notify(a, '擊殺錯誤懲罰', '你輸入了「賭一把撲克」中未命中的假號碼。對不存在的目標開火屬於嚴重誤判，需付出代價：當場陣亡，且死亡冷卻延長為 5 秒。', 0);
   const m = a.name + ' 輸入了撲克假號碼而陣亡'; netMsg(m, 'item'); if (!a.isPlayer) UI.msg(m, 'item');
-  a.protect = 0; eliminate(a, a); a.respawnT = Math.max(a.respawnT, 5); return true;
+  a.protect = 0; G.elimSelf = '你輸入了「賭一把撲克」的假號碼'; eliminate(a, a); a.respawnT = Math.max(a.respawnT, 5); return true;
 }
 function pokerCast(a) {
   const en = G.actors.filter(o => o !== a && o.alive && o.number && enemyOf(a, o)); let num; a.pkFake = null;
@@ -402,7 +402,7 @@ function decadeBecome(a, idx) {
 function decadeShatter(v, k) {
   const O = v.av.outfit, cols = [O.gen ? O.gen.top : '#888', O.gen ? O.gen.top2 : '#ccc', O.gen ? O.gen.pants : '#444', O.skin || '#ddd']; const rgb2 = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
   for (let i = 0; i < 18; i++) G.fx.push({ k: 'shard', x: v.x, y: v.y + .3 + rand(0, 1.5), z: v.z, vx: rand(-3, 3), vz: rand(-3, 3), vy: rand(1.5, 5), t: 0, d: 3.2, col: rgb2(cols[i % cols.length] || '#888'), g: v.y });
-  const lbl = O.label; setForm(v, DECADE_IDX); v.decForm = null; resetSkillState(v); v.skCd = 30; v.protect = Math.max(v.protect, 1.2); assignNumber(v);
+  const lbl = (OUTFITS[v.decForm] || OUTFITS[v.av.outfitIdx] || {}).label || '變身英雄'; /* av.outfit 是組好的模型資料，沒有 label */ setForm(v, DECADE_IDX); v.decForm = null; resetSkillState(v); v.skCd = 30; v.protect = Math.max(v.protect, 1.2); assignNumber(v);
   for (const o of G.actors) { if (o.read) o.read[v.id] = 0; if (o.typing && o.typing.target === v) o.typing = null; }
   const m = v.name + ' 的變身英雄【' + lbl + '】被擊碎！變回迪並免除死亡（冷卻 30 秒）'; UI.msg(m, 'item'); netMsg(m, 'item'); if (v.isPlayer || k.isPlayer) Sfx.glass && Sfx.glass();
 }
@@ -890,9 +890,9 @@ function eliminate(k, v) {
   if (G.mode === 'hunt' && k !== v && (k.isPlayer || k.remote)) { k.streak = (G.time - (k.lastKillT0 ?? -99) <= 10) ? (k.streak || 0) + 1 : 1; k.lastKillT0 = G.time; const pts = STREAK_PTS[Math.min(k.streak, 5) - 1] * mul; k.score = (k.score || 0) + pts; k.lastStreak = k.streak; if (k.isPlayer) UI.streak(k.streak, pts); }
   if (k !== v) { k.kills += mul; if (G.mode === 'tdm' && k.team >= 0) G.scores[k.team] += mul; if (mul > 1 && k.isPlayer) UI.msg('窺探專家：擊殺積分 ×2！', 'good'); }
   for (const f of G.flags) if (f.carrier === v) dropFlag(f, v);
-  G.feed.push({ t: 6, k: k.name, v: v.name, me: k.isPlayer || v.isPlayer, kt: k.team, vt: v.team, st: (G.mode === 'hunt' && k.lastStreak > 1 && (k.isPlayer || k.remote)) ? Math.min(k.lastStreak, 5) : 0, seq: (G.feedSeq = (G.feedSeq || 0) + 1), ki: G.actors.indexOf(k), vi: G.actors.indexOf(v) }); if (G.feed.length > 5) G.feed.shift(); G.feedVer = (G.feedVer || 0) + 1;
+  G.feed.push({ t: 6, k: k.name, v: v.name, self: k === v, me: k.isPlayer || v.isPlayer, kt: k.team, vt: v.team, st: (G.mode === 'hunt' && k.lastStreak > 1 && (k.isPlayer || k.remote)) ? Math.min(k.lastStreak, 5) : 0, seq: (G.feedSeq = (G.feedSeq || 0) + 1), ki: G.actors.indexOf(k), vi: G.actors.indexOf(v) }); if (G.feed.length > 5) G.feed.shift(); G.feedVer = (G.feedVer || 0) + 1;
   for (const o of G.actors) { if (o.read) o.read[v.id] = 0; }
-  if (k.isPlayer) { Sfx.kill(); UI.msg('你淘汰了 ' + v.name + ' (' + v.number + ')', 'good'); UI.killFlash(); }
+  if (k.isPlayer && k !== v) { Sfx.kill(); UI.msg('你淘汰了 ' + v.name + ' (' + v.number + ')', 'good'); UI.killFlash(); } /* 自我淘汰（戲法陷阱、撲克假號碼、肯尼二世三世失手）不算擊殺，也不蓋掉說明原因的訊息 */
   if (v.isPlayer) { Sfx.die(); G.typed = ''; G.bino = false; UI.onDeath(k); }
   UI.dirty = true; if (!modeEndCheck(k, v)) checkWin();
 }
